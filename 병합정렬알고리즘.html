@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>병합 정렬(Merge Sort) 애니메이션 시각화</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f5f6fa;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #2f3640;
+            margin-bottom: 10px;
+        }
+        .control-panel {
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #9c88ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #8c7ae6;
+        }
+        button:disabled {
+            background-color: #dcdde1;
+            cursor: not-allowed;
+        }
+        /* 30개 이상의 막대를 안정적으로 보여주기 위한 컨테이너 */
+        .container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            width: 800px;
+            height: 400px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        /* 개별 데이터 막대 스타일 */
+        .bar {
+            flex: 1;
+            margin: 0 2px;
+            background-color: #40739e;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            transition: height 0.1s ease;
+        }
+        /* 정렬 상태에 따른 동적 색상 클래스 */
+        .bar.comparing {
+            background-color: #e84118 !important; /* 비교/변경 대상: 빨간색 */
+        }
+        .bar.sorted {
+            background-color: #4cd137 !important; /* 최종 정렬 완료: 초록색 */
+        }
+    </style>
+</head>
+<body>
+
+    <h1>병합 정렬(Merge Sort) 시각화</h1>
+    <div class="control-panel">
+        <button id="start-btn" onclick="startSorting()">정렬 시작 (데이터 35개)</button>
+    </div>
+
+    <div class="container" id="visualizer-container"></div>
+
+    <script>
+        const CONTAINER = document.getElementById('visualizer-container');
+        const START_BTN = document.getElementById('start-btn');
+        
+        // 1. 의미 있는 분할을 확인하기 위한 35개의 임의 배열 생성
+        const DATA_COUNT = 35;
+        let dataArray = Array.from({ length: DATA_COUNT }, () => Math.floor(Math.random() * 90) + 10);
+
+        // 2. 초기 화면에 데이터 막대 렌더링
+        function initBars() {
+            CONTAINER.innerHTML = '';
+            dataArray.forEach(value => {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.height = `${value * 4}px`; // 높이 비율 조절
+                CONTAINER.appendChild(bar);
+            });
+        }
+        initBars();
+
+        // 3. 화면을 갱신하는 시각화 전용 렌더링 함수
+        function render(arr, highlightIndices = [], isFinished = false) {
+            const bars = CONTAINER.children;
+            for (let i = 0; i < arr.length; i++) {
+                bars[i].style.height = `${arr[i] * 4}px`;
+                
+                // 클래스 초기화
+                bars[i].className = 'bar';
+                
+                // 조건별 색상 부여
+                if (isFinished) {
+                    bars[i].classList.add('sorted');
+                } else if (highlightIndices.includes(i)) {
+                    bars[i].classList.add('comparing');
+                }
+            }
+        }
+
+        // 애니메이션 틱 속도 제어 인터벌
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        // ==========================================
+        // 4. 핵심 교체 구역: 시각화 병합 정렬 알고리즘
+        // ==========================================
+        async function mergeVisual(arr, start, mid, end) {
+            let leftArr = arr.slice(start, mid + 1);
+            let rightArr = arr.slice(mid + 1, end + 1);
+
+            let i = 0;
+            let j = 0;
+            let k = start;
+
+            while (i < leftArr.length && j < rightArr.length) {
+                if (leftArr[i] <= rightArr[j]) {
+                    arr[k] = leftArr[i];
+                    i++;
+                } else {
+                    arr[k] = rightArr[j];
+                    j++;
+                }
+                // 실시간으로 원본 데이터가 병합되어 덮어씌워지는 인덱스(k) 강조
+                render(arr, [k, start + i, mid + 1 + j]);
+                await sleep(40);
+                k++;
+            }
+
+            while (i < leftArr.length) {
+                arr[k] = leftArr[i];
+                render(arr, [k]);
+                await sleep(40);
+                i++;
+                k++;
+            }
+
+            while (j < rightArr.length) {
+                arr[k] = rightArr[j];
+                render(arr, [k]);
+                await sleep(40);
+                j++;
+                k++;
+            }
+        }
+
+        async function mergeSortHelper(arr, start, end) {
+            if (start >= end) return;
+
+            const mid = Math.floor((start + end) / 2);
+
+            await mergeSortHelper(arr, start, mid);
+            await mergeSortHelper(arr, mid + 1, end);
+            await mergeVisual(arr, start, mid, end);
+        }
+
+        // 버튼 클릭 시 작동하는 시각화 메인 트리거
+        async function startSorting() {
+            START_BTN.disabled = true; // 정렬 중 버튼 비활성화
+            
+            await mergeSortHelper(dataArray, 0, dataArray.length - 1);
+            
+            render(dataArray, [], true); // 전체 정렬 성공 시 초록색 마감
+            START_BTN.innerText = "정렬 완료";
+        }
+    </script>
+</body>
+</html>
